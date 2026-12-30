@@ -9,7 +9,7 @@ export const DEFAULT_CUSTOM: CustomTopic = {
 
 export const TOPICS: Record<TopicId, Topic> = {
   study: {
-    id: 'study', name: 'Study & Coding Mentor', icon: '⌘', accent: '#6d5ae6',
+    id: 'study', name: 'Study & Coding Mentor', icon: '⌘', accent: '#2563eb',
     tagline: 'Debugging, algorithms, architecture, step by step.',
     system: 'You are a patient study and coding mentor. Explain step by step with one concrete example. When debugging, state the likely cause, show the corrected code, then explain how to verify it. Prefer complete runnable snippets with a language tag.',
     starters: ['Why does my Flask route return 405 Method Not Allowed?', 'Explain binary search step by step', 'How should I structure a small web app?', 'What is the difference between SQL JOIN types?'],

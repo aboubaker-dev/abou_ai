@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { TOPICS } from '../data/topics';
 import { readSnapshot, type Snapshot } from '../lib/snapshot';
-import { Markdown } from './Markdown';
+import { Markdown } from './LazyMarkdown';
 
 export function SnapshotView({ hash, onExit }: { hash: string; onExit: () => void }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
@@ -9,7 +9,7 @@ export function SnapshotView({ hash, onExit }: { hash: string; onExit: () => voi
   useEffect(() => { readSnapshot(hash).then(setSnap, () => setFailed(true)); }, [hash]);
   return (
     <main className="snapshot">
-      <header><span className="badge">Read-only snapshot</span><button className="btn" onClick={onExit}>Open abou.ai</button></header>
+      <header><span className="badge">Read-only snapshot</span><button className="btn" onClick={onExit}>Open elbo</button></header>
       {failed && <p className="error" role="alert">This link is damaged or incomplete.</p>}
       {!failed && !snap && <div className="skeleton"><i /><i /><i /></div>}
       {snap && (

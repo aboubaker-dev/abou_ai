@@ -30,9 +30,16 @@ export const openaiProvider: Provider = async function* (req, cfg) {
       body: JSON.stringify({
         model: cfg.model,
         stream: true,
+        // Only the site's own server understands this; it is how the elbo models differ.
+        ...(cfg.baseUrl === '/api' ? { reasoning_effort: req.effort ?? 'medium' } : {}),
+        ...(cfg.baseUrl === '/api' && (req.length === 'deep' || req.length === 'fable') ? { claude: req.length === 'deep' ? 'opus' : 'fable' } : {}),
+        ...(cfg.baseUrl === '/api' && req.length === 'turbo' ? { turbo: true } : {}),
         ...(withTemperature ? { temperature: req.temperature } : {}),
         messages: [
-          { role: 'system', content: buildSystemPrompt(req, cfg.model) },
+          { role: 'system', content: buildSystemPrompt(req, cfg.baseUrl !== '/api' ? cfg.model
+            // The site's server hands some choices to another AI, which has to know its own name.
+            : req.length === 'turbo' ? 'openai/gpt-oss-120b, served by Groq'
+            : req.length === 'deep' ? 'claude-opus-5-6' : req.length === 'fable' ? 'claude-fable-5-2' : cfg.model) },
           ...req.turns.map((t) => ({ role: t.role, content: t.role === 'assistant' ? t.text : toContent(t, t === withVideo) })),
         ],
       }),

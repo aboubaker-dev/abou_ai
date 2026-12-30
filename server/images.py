@@ -1,5 +1,6 @@
 """Pictures from text, made by FLUX on Cloudflare Workers AI (free daily allowance)."""
 import base64
+import io
 import os
 import re
 import uuid
@@ -8,6 +9,7 @@ import time
 
 import requests
 from flask import Blueprint, current_app, jsonify, request, send_from_directory, session
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 import auth
 
@@ -21,6 +23,45 @@ recent: dict[int, deque] = defaultdict(deque)
 
 def error(message: str, status: int):
     return jsonify(error={"message": message}), status
+
+
+def keep(picture: bytes):
+    """Kept on disk, one folder per account, so chats only store a short address."""
+    folder = FOLDER / str(session["user"])
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex}.jpg"
+    (folder / name).write_bytes(picture)
+    return jsonify(url=f"/api/images/{name}")
+
+
+def clearer(picture: bytes) -> bytes:
+    """Enlarges and sharpens the person's own photo. Nothing in it is invented."""
+    img = Image.open(io.BytesIO(picture))
+    if img.width * img.height > 16_000_000:
+        raise ValueError("too many pixels")
+    img = ImageOps.exif_transpose(img).convert("RGBA")
+    img = Image.alpha_composite(Image.new("RGBA", img.size, "white"), img).convert("RGB")
+    scale = max(1.0, min(2.0, 2400 / max(img.size)))
+    img = img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
+    img = img.filter(ImageFilter.UnsharpMask(radius=2, percent=120, threshold=3))
+    img = ImageEnhance.Contrast(img).enhance(1.06)
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=92)
+    return out.getvalue()
+
+
+@bp.post("/enhance")
+@auth.signed_in
+def enhance():
+    body = request.get_json(silent=True)
+    data = str(body.get("image", "")) if isinstance(body, dict) else ""
+    if not data.startswith("data:image/") or len(data) > 4_000_000:
+        return error("Attach one photo of up to 2 MB.", 400)
+    try:
+        return keep(clearer(base64.b64decode(data.split(",", 1)[1])))
+    except (OSError, ValueError, IndexError):
+        current_app.logger.warning("enhance failed", exc_info=True)
+        return error("This photo could not be opened.", 400)
 
 
 def in_english(prompt: str) -> str:
@@ -70,12 +111,7 @@ def create():
     except (requests.RequestException, ValueError, KeyError, TypeError):
         current_app.logger.warning("picture failed", exc_info=True)
         return error("The picture could not be made.", 502)
-    # Kept on disk, one folder per account, so chats only store a short address.
-    folder = FOLDER / str(session["user"])
-    folder.mkdir(parents=True, exist_ok=True)
-    name = f"{uuid.uuid4().hex}.jpg"
-    (folder / name).write_bytes(picture)
-    return jsonify(url=f"/api/images/{name}")
+    return keep(picture)
 
 
 @bp.get("/images/<name>")

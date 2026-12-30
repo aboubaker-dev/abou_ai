@@ -1,3 +1,4 @@
+import { tab } from '../lib/tab';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { streamAnswer } from '../services/ai';
 import { parseAnswer } from '../services/ai/parse';
@@ -34,7 +35,9 @@ const toTurns = (messages: Message[]): ChatTurn[] => {
 
 export function useChats(settings: Settings, notify: (text: string) => void) {
   const [chats, setChats] = useState<Chat[]>(loadChats);
-  const [activeId, setActiveId] = useState<string>(() => chats[0]?.id ?? '');
+  // A new visit opens on a new chat; a refresh stays on the one that was open.
+  const [activeId, setActiveId] = useState(() => tab.get('chat'));
+  useEffect(() => tab.set('chat', activeId), [activeId]);
   const [draft, setDraft] = useState<Chat>(() => newChat(settings));
   const controllers = useRef(new Map<string, AbortController>());
   const latest = useRef(chats);
@@ -83,7 +86,7 @@ export function useChats(settings: Settings, notify: (text: string) => void) {
     try {
       const { stream } = streamAnswer({
         topic: target.topic, custom: target.custom, temperature: target.temperature,
-        length: target.length, modifier, turns,
+        length: target.length, effort: target.effort, modifier, turns,
         project: loadProjects().find((p) => p.name === target.folder)?.instructions, signal: controller.signal,
       }, settings);
       for await (const delta of stream) {

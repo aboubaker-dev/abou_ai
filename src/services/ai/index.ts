@@ -5,7 +5,7 @@ import { SANDBOX } from '../../lib/env';
 import { anthropicProvider } from './anthropic';
 import { artifactProvider } from './artifact';
 import { mockProvider } from './mock';
-import { createImage, isImageRequest, orImage } from './image';
+import { clearerImage, createImage, isClearerRequest, isImageRequest, orImage } from './image';
 import { openaiProvider } from './openai';
 import type { GenerateRequest, ProviderConfig } from './types';
 
@@ -53,13 +53,15 @@ export function resolveProvider(s: Settings): { id: ProviderId; cfg: ProviderCon
 // eslint-disable-next-line require-yield
 async function* offline(): AsyncGenerator<string, void, void> {
   await checkServer();
-  throw new Error('abou.ai is not connected yet. Start the server, then press Regenerate.');
+  throw new Error('elbo is not connected yet. Start the server, then press Regenerate.');
 }
 
 export function streamAnswer(req: GenerateRequest, settings: Settings) {
   const { id, cfg } = resolveProvider(settings);
   if (id === 'mock' && settings.provider === 'server' && !SANDBOX) return { provider: 'server' as const, stream: offline() };
   const last = req.turns[req.turns.length - 1];
+  const photo = last?.attachments?.find((a) => a.kind === 'image' && a.data);
+  if (id === 'server' && photo && !req.modifier && isClearerRequest(last.text)) return { provider: id, stream: clearerImage(photo.data, req.signal) };
   if (id === 'server' && last && !req.modifier && !last.attachments?.length && isImageRequest(last.text)) return { provider: id, stream: createImage(last.text, req.signal) };
   const provider = id === 'artifact' ? artifactProvider : id === 'anthropic' ? anthropicProvider : id === 'openai' || id === 'server' ? openaiProvider : mockProvider;
   const stream = provider(req, cfg);

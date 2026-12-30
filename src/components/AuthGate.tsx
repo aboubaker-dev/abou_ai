@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Offline, requestCode, signIn, verifyCode, whoAmI } from '../lib/auth';
 import { setOwner, syncNow } from '../lib/storage';
-import { Logo } from './Logo';
+import { Buddy } from './Buddy';
+import { Net } from './Net';
 import { COUNTRIES } from '../data/countries';
 import { CountryPicker } from './CountryPicker';
 
@@ -10,6 +11,9 @@ async function offerToSave(email: string, password: string) {
   const Credential = (window as unknown as { PasswordCredential?: new (d: { id: string; password: string }) => Credential }).PasswordCredential;
   try { if (Credential) await navigator.credentials.store(new Credential({ id: email, password })); } catch { /* the browser said no */ }
 }
+
+// The splash is drawn once, in index.html; read it before React takes the page over.
+const SPLASH = document.querySelector('.boot')?.innerHTML ?? '';
 
 type Step = 'login' | 'register' | 'code';
 const EMPTY = { email: '', password: '', age: '', gender: '', phone: '', country: 'MA' };
@@ -31,7 +35,32 @@ export function AuthGate({ children }: { children: (email: string) => ReactNode 
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   // The chats of this account are fetched before the app opens, so it starts with them.
-  const enter = (who: string) => { setOwner(who); void syncNow().finally(() => setState(who)); };
+  // A fresh sign-in gets a short welcome: the logo covers the page, then opens onto the app.
+  const [veil, setVeil] = useState<'' | 'in' | 'out'>('');
+  // The splash of index.html stays until we know what to show.
+  const [boot, setBoot] = useState<'' | 'in' | 'out'>('in');
+  const reveal = () => setTimeout(() => setBoot((b) => (b === 'in' ? 'out' : b)), Math.max(0, 500 - performance.now()));
+  useEffect(() => {
+    if (boot !== 'out') return;
+    const t = setTimeout(() => setBoot(''), 650);
+    return () => clearTimeout(t);
+  }, [boot]);
+  const enter = (who: string, fresh = false) => {
+    setOwner(who);
+    if (fresh) setVeil('in');
+    const shown = new Promise((done) => setTimeout(done, fresh ? 1600 : 0));
+    void Promise.allSettled([syncNow(), shown]).then(() => {
+      setState(who);
+      if (fresh) setVeil('out');
+      reveal();
+    });
+  };
+  // A timer, not an animation event: with reduced motion there is no animation to end.
+  useEffect(() => {
+    if (veil !== 'out') return;
+    const t = setTimeout(() => setVeil(''), 750);
+    return () => clearTimeout(t);
+  }, [veil]);
   const set = (name: keyof typeof EMPTY) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [name]: e.target.value }));
   const go = (next: Step) => { setStep(next); setError(''); setNote(''); setCode(''); setTouched(false); };
   // Changing between sign in and sign up starts with empty boxes.
@@ -40,12 +69,14 @@ export function AuthGate({ children }: { children: (email: string) => ReactNode 
   useEffect(() => {
     if (state !== 'checking' && state !== 'offline') return;
     const t = setTimeout(() => {
-      whoAmI().then((who) => (who ? enter(who) : setState('out'))).catch(() => setState('offline'));
+      whoAmI().then((who) => {
+        if (who) return enter(who);
+        setState('out');
+        reveal();
+      }).catch(() => { setState('offline'); reveal(); });
     }, state === 'offline' ? 3000 : 0);
     return () => clearTimeout(t);
   });
-
-  if (state.includes('@')) return <>{children(state)}</>;
 
   const dial = COUNTRIES.find(([iso]) => iso === form.country)?.[2] ?? '+212';
 
@@ -57,16 +88,26 @@ export function AuthGate({ children }: { children: (email: string) => ReactNode 
   };
   const askCode = () => requestCode({ ...form, phone: dial + form.phone.replace(/\D/g, '').replace(/^0+/, '') }).then((r) => { setByEmail(r.byEmail); setCode(''); setStep('code'); });
 
+  const welcome = veil && (
+    <div className={`veil ${veil}`} aria-hidden dangerouslySetInnerHTML={{ __html: SPLASH }} />
+  );
+  const splash = boot && (
+    <div className={`boot ${boot}`} aria-hidden dangerouslySetInnerHTML={{ __html: SPLASH }} />
+  );
+  if (state.includes('@')) return <>{children(state)}{welcome}{splash}</>;
+
   return (
+    <>
     <main className="auth">
-      <div className="blobs" aria-hidden><i /><i /><i /></div>
+      <Net />
       <div className={`auth-card step-${step}`} key={step}>
-        <Logo size={72} mood={busy || state !== 'out' ? 'thinking' : 'idle'} />
-        <h1>abou<b>.ai</b></h1>
+        <Buddy peek={show} sad={Boolean(error)} busy={busy || state !== 'out'} />
+        <h1 className="buddy-name">elbo <b>ai</b></h1>
+        <div className="tagline" aria-hidden><span>Ask anything.</span><span>Write clean code.</span><span>Imagine a picture.</span></div>
         {state !== 'out' ? <p role="status">{state === 'offline' ? 'Waiting for the server…' : 'Loading…'}</p> : (
           <form onSubmit={(e) => {
             e.preventDefault();
-            if (step === 'login') run(signIn(form.email, form.password).then((who) => { void offerToSave(who, form.password); enter(who); }));
+            if (step === 'login') run(signIn(form.email, form.password).then((who) => { void offerToSave(who, form.password); enter(who, true); }));
             else if (step === 'register') run(askCode());
             else run(verifyCode(form.email, code).then(() => {
               setForm((f) => ({ ...EMPTY, email: f.email }));
@@ -134,5 +175,8 @@ export function AuthGate({ children }: { children: (email: string) => ReactNode 
         )}
       </div>
     </main>
+    {welcome}
+    {splash}
+    </>
   );
 }

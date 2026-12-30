@@ -6,6 +6,7 @@ import type { ProviderId, Settings, ThemeMode } from '../types';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
+import { ColorPicker } from './ColorPicker';
 
 const THEMES: { id: ThemeMode; label: string; icon: 'sun' | 'moon' | 'auto' }[] = [
   { id: 'light', label: 'Light', icon: 'sun' }, { id: 'dark', label: 'Dark', icon: 'moon' }, { id: 'system', label: 'Auto', icon: 'auto' },
@@ -38,6 +39,7 @@ export function SettingsModal({ settings, onSave, onClose }: { settings: Setting
             </button>
           ))}
         </div>
+        <ColorPicker />
         {SANDBOX ? (
           <>
             <label className="check"><input type="checkbox" checked={s.previewDemo} onChange={(e) => setS({ ...s, previewDemo: e.target.checked })} /> Demo mode (scripted answers, no usage)</label>
@@ -47,16 +49,16 @@ export function SettingsModal({ settings, onSave, onClose }: { settings: Setting
           <>
             <div className={p !== 'server' || online === false ? 'ai-card off' : 'ai-card'} role="status">
               <Logo size={40} mood={p !== 'server' || online === false ? 'waiting' : 'idle'} />
-              <span><b>{p === 'server' ? 'abou.ai' : p === 'mock' ? 'Demo mode' : 'Another provider'}</b>
-                <small>{p !== 'server' ? 'abou.ai is switched off' : online === null ? 'Checking…' : online ? 'Connected and ready' : 'Server is not running'}</small></span>
-              {p === 'server' ? <span className="dot" aria-hidden /> : <button className="btn primary" onClick={() => setS({ ...s, provider: 'server' })}>Use abou.ai</button>}
+              <span><b>{p === 'server' ? 'elbo' : p === 'mock' ? 'Demo mode' : 'Another provider'}</b>
+                <small>{p !== 'server' ? 'elbo is switched off' : online === null ? 'Checking…' : online ? 'Connected and ready' : 'Server is not running'}</small></span>
+              {p === 'server' ? <span className="dot" aria-hidden /> : <button className="btn primary" onClick={() => setS({ ...s, provider: 'server' })}>Use elbo</button>}
             </div>
             <details className="advanced">
               <summary>Advanced: use another AI</summary>
               <div className="fields">
             <label>AI provider
               <select value={p} onChange={(e) => setS({ ...s, provider: e.target.value as ProviderId })}>
-                <option value="server">abou.ai server (no key needed)</option>
+                <option value="server">elbo server (no key needed)</option>
                 <option value="mock">Demo (scripted, no key)</option>
                 <option value="anthropic">Anthropic (Claude)</option>
                 <option value="openai">OpenAI-compatible (incl. Ollama)</option>

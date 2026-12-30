@@ -11,6 +11,7 @@ export function Sidebar({ email, onSignOut, onProjects, chats, activeId, open, o
 }) {
   const [recents, setRecents] = useState(true);
   const [filter, setFilter] = useState('');
+  const [archive, setArchive] = useState(false);
   const folders = [...new Set(chats.map((c) => c.folder).filter(Boolean))].sort();
   const tags = [...new Set(chats.flatMap((c) => c.tags))].sort();
   const options = [...folders.map((f) => `folder:${f}`), ...tags.map((t) => `tag:${t}`)];
@@ -21,16 +22,17 @@ export function Sidebar({ email, onSignOut, onProjects, chats, activeId, open, o
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
   const groups: [string, Chat[]][] = [
-    ['Pinned', shown.filter((c) => c.pinned)],
-    ...folders.map((f): [string, Chat[]] => [`▸ ${f}`, shown.filter((c) => !c.pinned && c.folder === f)]),
-    ['Recents', shown.filter((c) => !c.pinned && !c.folder)],
+    ['Pinned', shown.filter((c) => c.pinned && !c.archived)],
+    ...folders.map((f): [string, Chat[]] => [`▸ ${f}`, shown.filter((c) => !c.pinned && !c.archived && c.folder === f)]),
+    ['Recents', shown.filter((c) => !c.pinned && !c.folder && !c.archived)],
+    ['Archived', shown.filter((c) => c.archived)],
   ];
 
   return (
     <>
       {open && <div className="scrim" onClick={onClose} />}
       <aside className={open ? 'sidebar open' : 'sidebar'} aria-label="Chat history">
-        <div className="brand"><Logo size={34} /><span>abou<b>.ai</b></span>
+        <div className="brand"><Logo size={42} />
           <button className="icon-btn close-menu" onClick={onClose} aria-label="Close menu" title="Close menu"><Icon name="panel" /></button>
         </div>
         <div className="side-nav">
@@ -54,10 +56,12 @@ export function Sidebar({ email, onSignOut, onProjects, chats, activeId, open, o
             <section key={name}>
               <h3>{name === 'Recents'
                 ? <button aria-expanded={recents} onClick={() => setRecents(!recents)}>Recents <span aria-hidden>{recents ? '⌄' : '›'}</span></button>
-                : name}</h3>
-              <ul hidden={name === 'Recents' && !recents}>
+                : name === 'Archived'
+                  ? <button aria-expanded={archive} onClick={() => setArchive(!archive)}>Archived <span aria-hidden>{archive ? '⌄' : '›'}</span></button>
+                  : name}</h3>
+              <ul hidden={(name === 'Recents' && !recents) || (name === 'Archived' && !archive)}>
                 {list.map((c) => (
-                  <li key={c.id} className={c.id === activeId ? 'active' : ''}>
+                  <li key={c.id} className={[c.id === activeId ? 'active' : '', c.unread ? 'unread' : ''].join(' ').trim()}>
                     <button className="title" aria-current={c.id === activeId ? 'page' : undefined} title={c.title} onClick={() => onSelect(c.id)}>
                       <span dir="auto">{c.title}</span>
                     </button>

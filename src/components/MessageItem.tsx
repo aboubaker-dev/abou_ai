@@ -1,11 +1,26 @@
+import { previews } from '../lib/previews';
 import { useState } from 'react';
 import { answerOf, copyText, formatBytes } from '../lib/utils';
 import type { AssistantMessage, Attachment, Modifier, UserMessage } from '../types';
 import { Icon } from './Icon';
-import { Markdown } from './Markdown';
-import { Orbit } from './Orbit';
+import { Lightbox } from './Lightbox';
+import { Markdown } from './LazyMarkdown';
+import { Thinking } from './Thinking';
+import { useTypewriter } from '../hooks/useTypewriter';
 
 export function AttachmentChip({ a, onRemove }: { a: Attachment; onRemove?: () => void }) {
+  const video = a.kind === 'video' ? previews.get(a.id) : undefined;
+  const [open, setOpen] = useState(false);
+  // Pictures and videos show themselves as a square; other files keep their name and size.
+  if ((a.kind === 'image' && a.data) || video) {
+    return (
+      <span className="tile" title={`${a.name} · ${formatBytes(a.size)}`}>
+        {video ? <><video src={`${video}#t=0.1`} muted playsInline preload="metadata" aria-label={a.name} /><em aria-hidden="true">▶</em></> : <button type="button" className="see" onClick={() => setOpen(true)} aria-label={`View ${a.name}`}><img src={a.data} alt={a.name} /></button>}
+        {open && <Lightbox src={a.data} name={a.name} onClose={() => setOpen(false)} />}
+        {onRemove && <button onClick={onRemove} aria-label={`Remove ${a.name}`}>✕</button>}
+      </span>
+    );
+  }
   return (
     <span className="attachment">
       {a.kind === 'image' && a.data ? <img src={a.data} alt="" /> : <Icon name={a.kind === 'video' ? 'video' : a.kind === 'image' ? 'image' : 'file'} />}
@@ -60,12 +75,14 @@ export function AssistantItem({ m, isLast, onRegenerate, onVersion, onFollowup }
   const v = answerOf(m);
   const meta = v.meta;
   const streaming = m.status === 'streaming';
+  const { shown, typing } = useTypewriter(v.content, streaming, m.status === 'stopped');
+  const busy = streaming || typing;
   return (
-    <article className="msg assistant" aria-label="Assistant answer" aria-busy={streaming}>
+    <article className="msg assistant" aria-label="Assistant answer" aria-busy={busy}>
       {v.provider === 'mock' && <span className="badge">Demo sample</span>}
-      {streaming && !v.content && <div className="thinking" role="status"><Orbit small /> abou.ai is thinking…</div>}
-      {v.content && <Markdown text={v.content} />}
-      {streaming && v.content && <span className="caret" aria-hidden />}
+      {streaming && !shown && <Thinking />}
+      {shown && <Markdown text={shown} />}
+      {busy && shown && <span className="caret" aria-hidden />}
       {m.status === 'stopped' && <p className="hint">Stopped. This answer is incomplete.</p>}
       {m.status === 'error' && (
         <div className="error" role="alert">
@@ -73,22 +90,15 @@ export function AssistantItem({ m, isLast, onRegenerate, onVersion, onFollowup }
           {isLast && <button className="btn" onClick={() => onRegenerate()}>Retry</button>}
         </div>
       )}
-      {!streaming && (
-        <details className="more">
-          <summary>
-            More
-            {meta?.confidence === 'low' && <span className="conf low">low confidence</span>}
-          </summary>
-          {!streaming && meta && (
-            <div className="grounding">
-              {meta.confidence && <span className={`conf ${meta.confidence}`}>{meta.confidence} confidence</span>}
-              {meta.confidenceNote && <p>{meta.confidenceNote}</p>}
-              <h4>Sources named by the model (not verified)</h4>
-              {meta.sources.length ? <ul>{meta.sources.map((s) => <li key={s}>{s}</li>)}</ul> : <p>None given.</p>}
-              {meta.assumptions.length > 0 && <><h4>Assumptions</h4><ul>{meta.assumptions.map((s) => <li key={s}>{s}</li>)}</ul></>}
-              <p className="hint">The confidence level is the model's own estimate. Check anything important.</p>
-            </div>
-          )}
+      {!busy && meta && meta.sources.length > 0 && (
+        <div className="sources" aria-label="Sources">
+          <b>Sources</b>
+          {meta.sources.map((s, i) => <span key={s} dir="auto"><i>{i + 1}</i>{s}</span>)}
+          <small>Named by the model, not verified.</small>
+        </div>
+      )}
+      {!busy && (
+        <div className="after">
           {!streaming && (
             <div className="actions">
               {m.versions.length > 1 && (
@@ -108,7 +118,7 @@ export function AssistantItem({ m, isLast, onRegenerate, onVersion, onFollowup }
               {meta.followups.map((q) => <button key={q} dir="auto" onClick={() => onFollowup(q)}>{q} <span aria-hidden>→</span></button>)}
             </div>
           )}
-        </details>
+        </div>
       )}
     </article>
   );

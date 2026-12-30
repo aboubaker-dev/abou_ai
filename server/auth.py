@@ -86,15 +86,15 @@ def start_session(user_id: int, email: str):
 def send_code(email: str, code: str) -> bool:
     """True when the code went out by email, False when it was only printed here."""
     if not (SMTP_USER and SMTP_PASSWORD):
-        print(f"\n*** abou.ai verification code for {email}: {code} ***\n", flush=True)
+        print(f"\n*** elbo verification code for {email}: {code} ***\n", flush=True)
         return False
     message = EmailMessage()
-    message["Subject"] = f"{code} is your abou.ai code"
+    message["Subject"] = f"{code} is your elbo code"
     # A plain address: a dot in an unquoted sender name makes the header invalid.
     message["From"] = SMTP_USER
     message["To"] = email
     message["Date"] = formatdate(localtime=True)
-    message.set_content(f"Your abou.ai verification code is {code}\n\nIt works for {CODE_MINUTES} minutes. "
+    message.set_content(f"Your elbo verification code is {code}\n\nIt works for {CODE_MINUTES} minutes. "
                         "If you did not ask for it, ignore this email.")
     with smtplib.SMTP_SSL(SMTP_HOST, 465, timeout=20) as server:
         server.login(SMTP_USER, SMTP_PASSWORD)

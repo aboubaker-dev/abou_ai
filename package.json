@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "highlight.js": "^11.11.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

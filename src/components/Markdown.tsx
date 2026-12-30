@@ -2,6 +2,7 @@ import { Children, isValidElement, memo, useRef, useState, type ReactNode } from
 import ReactMarkdown, { type Components } from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
+import { download } from '../lib/files';
 import { copyText } from '../lib/utils';
 import { MadePicture } from './MadePicture';
 
@@ -17,6 +18,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
         <button onClick={async () => {
           if (await copyText(ref.current?.textContent ?? '')) { setCopied(true); setTimeout(() => setCopied(false), 1500); }
         }}>{copied ? 'Copied ✓' : 'Copy'}</button>
+        <button onClick={() => download(`elbo-code.${lang ?? 'txt'}`, ref.current?.textContent ?? '')}>Download</button>
       </div>
       <pre ref={ref} tabIndex={0}>{children}</pre>
     </div>

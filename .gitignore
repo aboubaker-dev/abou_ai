@@ -4,13 +4,4 @@ dist-single
 .env
 .env.local
 __pycache__
-
-# github.bat
-node_modules
-dist
-dist-single
-.env
-.env.local
-__pycache__
 server/data
-*.zip

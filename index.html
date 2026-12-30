@@ -3,12 +3,31 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>abou.ai</title>
-<meta name="claude:search" content="abou.ai is a chat workspace for asking an AI questions on study and coding, travel, career, finance or a custom topic. It has chat history, folders, a prompt library and a dark card design with an animated solar system, plus a light theme." />
-  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+<title>elbo ai — AI chat assistant</title>
+<meta name="description" content="elbo AI: a free AI chat for study, code, travel and career questions, with chat history, folders and pictures." />
+<link rel="canonical" href="https://abouai.pythonanywhere.com/" />
+<meta property="og:title" content="elbo ai" />
+<meta property="og:description" content="elbo AI: a free AI chat for study, code, travel and career questions, with chat history, folders and pictures." />
+<meta property="og:image" content="https://abouai.pythonanywhere.com/icon-512.png" />
+<meta name="claude:search" content="elbo is a chat workspace for asking an AI questions on study and coding, travel, career, finance or a custom topic. It has chat history, folders, a prompt library and a dark card design with an animated solar system, plus a light theme." />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg?v=3" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" />
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="elbo ai" />
+  <style>
+  body{margin:0;background:#12100a}
+  .boot{position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:#12100a;color:#f4f0ff}
+  .boot>div{display:grid;justify-items:center;gap:18px}
+  .boot.out{pointer-events:none;animation:boot-out .6s cubic-bezier(.6,0,.2,1) both}
+  @keyframes boot-eye{from{transform:scale(0)}}
+  @keyframes boot-out{to{opacity:0;transform:scale(1.25)}}
+  @media (prefers-reduced-motion:reduce){.boot,.boot *{animation:none!important}}
+  </style>
   </head>
 <body>
-<div id="root"></div>
+<div id="root"><div class="boot"><div><svg viewBox="14 26 374 148" width="220" height="87" overflow="visible"><defs><radialGradient id="boot-orb" cx=".34" cy=".26" r=".85"><stop offset="0" stop-color="#fff3b8"/><stop offset=".3" stop-color="#ffc928"/><stop offset=".72" stop-color="#d97f06"/><stop offset="1" stop-color="#6b3500"/></radialGradient></defs><path fill="none" stroke="#f4f0ff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M28 120H104A38 38 0 1 0 93 147"/><path fill="none" stroke="#f4f0ff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M138 40V158"/><path fill="none" stroke="#f4f0ff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M175 40V120"/><circle fill="none" stroke="#f4f0ff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" cx="213" cy="120" r="38"/><g style="transform-origin:328px 115px;animation:boot-eye .6s cubic-bezier(.2,1.6,.4,1) .2s backwards"><circle cx="328" cy="115" r="56" fill="url(#boot-orb)"/><g fill="#fff"><rect x="302" y="92" width="16" height="42" rx="8"/><rect x="338" y="92" width="16" height="42" rx="8"/><animateTransform attributeName="transform" type="translate" values="10 0;-10 0;10 0" dur="1.6s" repeatCount="indefinite"/></g></g></svg></div></div></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 export type TopicId = 'study' | 'travel' | 'career' | 'finance' | 'custom';
-export type ResponseLength = 'concise' | 'balanced' | 'deep';
+export type ResponseLength = 'concise' | 'balanced' | 'deep' | 'fable' | 'turbo';
+export type Effort = 'low' | 'medium' | 'high';
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ProviderId = 'mock' | 'anthropic' | 'openai' | 'artifact' | 'server';
 export type Confidence = 'high' | 'medium' | 'low';
@@ -79,7 +80,10 @@ export interface Chat {
   custom?: CustomTopic;
   temperature: number;
   length: ResponseLength;
+  effort?: Effort;
   pinned: boolean;
+  unread?: boolean;
+  archived?: boolean;
   folder: string;
   tags: string[];
   messages: Message[];

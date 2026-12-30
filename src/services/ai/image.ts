@@ -9,6 +9,18 @@ const DRAW = new RegExp(`^\\s*${LEAD}(?:draw me|dessine[- ]moi|rsem li[ya]+|rsm 
 
 export const isImageRequest = (text: string) => text.length <= 2000 && (WANT.test(text) || DRAW.test(text));
 
+const CLEARER = /\b(clearer|sharper|sharpen|enhance|upscale|unblur|deblur|hd|4k|(better|improve)\b.{0,20}\bquality|am[ée]liore[rz]?|plus (nette?|claire?)|wd[7h]?[ae]?h?a|wadh?[ae]h)\b|make (it|this|the (photo|picture|image)) clear|وضح|واضحة?|الجودة|صفيها|نقيها/iu;
+
+export const isClearerRequest = (text: string) => text.length <= 200 && CLEARER.test(text);
+
+/** Sharpens the attached photo itself: a generator would draw a different person. */
+export async function* clearerImage(image: string, signal: AbortSignal): AsyncGenerator<string, void, void> {
+  const res = await fetch('/api/enhance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }), signal });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data?.url) throw new Error(data?.error?.message ?? 'The photo could not be improved. Is the server up to date?');
+  yield `![Sharper copy of your photo](${data.url})\n\nI enlarged and sharpened your own photo. Detail that was never captured cannot be recovered.`;
+}
+
 export async function* createImage(prompt: string, signal: AbortSignal): AsyncGenerator<string, void, void> {
   const res = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }), signal });
   const data = await res.json().catch(() => null);

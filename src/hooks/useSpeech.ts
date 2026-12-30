@@ -20,6 +20,38 @@ const QUIETEST = 0.004; // below this is silence on any microphone
 const PAUSE_MS = 700; // silence that ends a phrase
 const LONGEST_MS = 6000; // cut here even without a pause, so text keeps coming
 
+/** The language the live words follow. Gemini's final text understands any language by itself. */
+const LIVE_LANG = 'ar-MA';
+
+/**
+ * Shows the words while they are being said, using the browser's own speech service.
+ * Only a preview: where the browser has none (or it cannot share the microphone) nothing shows.
+ */
+function livePreview(lang: string, onWords: (t: string) => void) {
+  if (!Engine) return null;
+  let on = true, said = '', now = '', skip = 0, count = 0;
+  let r: Recognition;
+  const begin = () => {
+    r = new Engine();
+    r.lang = lang; r.interimResults = true; r.continuous = true;
+    r.onresult = (e) => {
+      count = e.results.length;
+      now = Array.from({ length: count - skip }, (_, i) => e.results[skip + i][0].transcript).join(' ').trim();
+      onWords(`${said} ${now}`.trim());
+    };
+    r.onerror = (e) => { if (e.error !== 'no-speech') on = false; };
+    // The browser stops by itself after a silence: start it again while still recording.
+    r.onend = () => { said = `${said} ${now}`.trim(); now = ''; skip = 0; count = 0; if (on) begin(); };
+    try { r.start(); } catch { on = false; }
+  };
+  begin();
+  return {
+    /** Hands over the words of the phrase that just ended. */
+    cut() { const t = `${said} ${now}`.trim(); said = ''; now = ''; skip = count; return t; },
+    stop() { on = false; try { r.stop(); } catch { /* already stopped */ } },
+  };
+}
+
 /**
  * With `viaServer`, records and lets Gemini write the text phrase by phrase, at each pause.
  * Otherwise uses the browser's own speech service.
@@ -29,6 +61,7 @@ export function useSpeech(onText: (t: string) => void, onError: (m: string) => v
   const ref = useRef<Recognition | null>(null);
   useEffect(() => () => ref.current?.stop(), []);
   const [working, setWorking] = useState(false);
+  const [draft, setDraft] = useState('');
   const stopRecording = useRef<(() => void) | null>(null);
   const opening = useRef(false);
   const alive = useRef(true);
@@ -64,6 +97,11 @@ export function useSpeech(onText: (t: string) => void, onError: (m: string) => v
     let quietSince = 0;
     let began = Date.now();
     let recorder: MediaRecorder;
+    // Words shown live: phrases still waiting for Gemini, then the one being said.
+    const waiting: string[] = [];
+    let current = '';
+    const show = () => { if (alive.current) setDraft([...waiting, current].join(' ').trim()); };
+    const live = livePreview(LIVE_LANG, (t) => { current = t; show(); });
 
     const startPhrase = () => {
       const r = new MediaRecorder(stream);
@@ -75,6 +113,8 @@ export function useSpeech(onText: (t: string) => void, onError: (m: string) => v
         if (alive.current && (spoke || (last && !sent))) {
           sent++;
           const audio = new Blob(parts, { type: r.mimeType });
+          waiting.push(live?.cut() ?? '');
+          current = '';
           queue = queue.then(async () => {
             try {
               const text = await transcribe(audio);
@@ -82,17 +122,20 @@ export function useSpeech(onText: (t: string) => void, onError: (m: string) => v
             } catch (e) {
               onError(e instanceof Error ? e.message : 'Voice input failed.');
             }
+            waiting.shift();
+            show();
           });
         }
         spoke = false;
         quietSince = 0;
         began = Date.now();
         if (!last) { startPhrase(); return; }
+        live?.stop();
         stream.getTracks().forEach((t) => t.stop());
         void context.close();
         setListening(false);
         setWorking(true);
-        void queue.then(() => setWorking(false));
+        void queue.then(() => { setWorking(false); setDraft(''); });
       };
       recorder = r;
       r.start();
@@ -138,5 +181,5 @@ export function useSpeech(onText: (t: string) => void, onError: (m: string) => v
     r.start();
     setListening(true);
   }
-  return { supported: viaServer ? canRecord : Boolean(Engine), listening, working, toggle };
+  return { supported: viaServer ? canRecord : Boolean(Engine), listening, working, toggle, draft };
 }

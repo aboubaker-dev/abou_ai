@@ -1,4 +1,4 @@
-import type { Attachment, CustomTopic, Modifier, ResponseLength, TopicId } from '../../types';
+import type { Attachment, CustomTopic, Modifier, ResponseLength, TopicId, Effort } from '../../types';
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
@@ -11,6 +11,7 @@ export interface GenerateRequest {
   custom?: CustomTopic;
   temperature: number;
   length: ResponseLength;
+  effort?: Effort;
   modifier?: Modifier;
   /** Instructions shared by every chat in the same project. */
   project?: string;

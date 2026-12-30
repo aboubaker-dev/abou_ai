@@ -1,4 +1,4 @@
-"""abou.ai server: serves the built web app and keeps the API key off the browser."""
+"""elbo server: serves the built web app and keeps the API key off the browser."""
 import base64
 import gzip
 import json
@@ -39,6 +39,41 @@ def native_base() -> str:
 
 visits: dict[str, deque] = defaultdict(deque)
 today: deque = deque()
+
+# Claude is paid, so it is optional and has its own daily cap for all visitors together.
+CLAUDE_KEY = os.environ.get("CLAUDE_API_KEY", "")
+CLAUDE_MODELS = {"opus": "claude-opus-5-6", "fable": "claude-fable-5-2"}
+CLAUDE_PER_DAY = int(os.environ.get("CLAUDE_PER_DAY", "20"))
+claude_today: deque = deque()
+
+# Groq has a free plan: fast, text only, and with a small allowance of words per minute.
+GROQ_KEY = os.environ.get("GROQ_API_KEY", "")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+
+
+def for_groq(messages: list, room: int = 9000) -> list | None:
+    """The instructions and as much of the end of the talk as fits.
+
+    None when the newest question comes with a picture. Older pictures are only mentioned,
+    so one picture does not shut Groq out of the whole chat."""
+    texts = []
+    newest = next((m for m in reversed(messages) if m.get("role") == "user"), None)
+    for m in messages:
+        content = m.get("content")
+        if isinstance(content, list):
+            if m is newest and any(part.get("type") != "text" for part in content):
+                return None
+            content = "\n".join(str(part.get("text", "")) if part.get("type") == "text"
+                                else "[a picture you cannot see]" for part in content)
+        texts.append({"role": m.get("role"), "content": str(content)})
+    system = [m for m in texts if m["role"] == "system"]
+    kept = []
+    for m in reversed([m for m in texts if m["role"] != "system"]):
+        room -= len(m["content"])
+        if kept and room < 0:
+            break
+        kept.append(m)
+    return system + kept[::-1]
 
 
 def limited(ip: str) -> bool:
@@ -280,10 +315,15 @@ def chat():
         return fail("Too many questions for now. Try again later.", 429)
 
     # The server picks the model and the output cap; the browser cannot change them.
-    payload = {"model": MODEL, "messages": messages, "stream": True, "max_tokens": 8000}
+    payload = {"model": MODEL, "messages": messages, "stream": True,
+               "max_tokens": 32000 if BASE_URL.endswith("/openai") else 8000}
     temperature = body.get("temperature")
     if isinstance(temperature, (int, float)):
         payload["temperature"] = max(0, min(1, temperature))
+
+    effort = body.get("reasoning_effort")
+    if effort in ("low", "medium", "high"):
+        payload["reasoning_effort"] = effort
 
     url = f"{BASE_URL}/chat/completions"
     headers = {"Authorization": f"Bearer {API_KEY}"}
@@ -295,16 +335,67 @@ def chat():
         headers = {"x-goog-api-key": API_KEY}
         payload = to_gemini(messages, payload.get("temperature"))
 
+    def send():
+        return requests.post(url, json=payload, headers=headers, stream=True, timeout=(10, 180))
+
+    claude = CLAUDE_MODELS.get(str(body.get("claude")))
+    if claude:
+        if not CLAUDE_KEY:
+            return fail("Claude is not set up on this server yet. Pick elbo AI.", 503)
+        if video:
+            return fail("Video works with elbo AI only.", 400)
+        while claude_today and time.time() - claude_today[0] > 86400:
+            claude_today.popleft()
+        if len(claude_today) >= CLAUDE_PER_DAY:
+            return fail("Today's Claude questions are used up. Pick elbo AI.", 429)
+        claude_today.append(time.time())
+        url = "https://api.anthropic.com/v1/chat/completions"
+        headers = {"Authorization": f"Bearer {CLAUDE_KEY}"}
+        # No temperature: current Claude models refuse it.
+        payload = {"model": claude, "messages": messages, "stream": True, "max_tokens": 16000}
+
+    turbo = body.get("turbo") is True
+    if turbo:
+        if not GROQ_KEY:
+            return fail("Groq is not set up on this server yet. Pick elbo AI.", 503)
+        short = None if video else for_groq(messages)
+        if short is None:
+            # Groq cannot see: the everyday model takes this question, without the person having to switch.
+            turbo = False
+            messages.append({"role": "system", "content": f"This question has a picture or video, so you, {MODEL}, "
+                             "answer it instead of the model named above."})
+    if turbo:
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        headers = {"Authorization": f"Bearer {GROQ_KEY}"}
+        payload = {"model": GROQ_MODEL, "messages": short, "stream": True, "max_tokens": 3000,
+                   "reasoning_effort": effort if effort in ("low", "medium", "high") else "medium"}
+
     try:
-        upstream = requests.post(url, json=payload, headers=headers, stream=True, timeout=(10, 180))
+        upstream = send()
+        if upstream.status_code == 400 and "reasoning_effort" in payload:
+            # A model without this setting still answers, just without it.
+            del payload["reasoning_effort"]
+            upstream = send()
+        # An overloaded provider usually answers a moment later.
+        for wait in (2, 5):
+            if upstream.status_code not in (500, 502, 503, 504, 529):
+                break
+            upstream.close()
+            time.sleep(wait)
+            upstream = send()
     except requests.RequestException:
         return fail("The AI provider could not be reached.", 502)
 
     if upstream.status_code != 200:
-        app.logger.warning("provider %s: %s", upstream.status_code, upstream.text[:500])
-        if upstream.status_code == 429:
-            return fail("The free AI quota is used up for now. Try again later.", 429)
-        return fail("The AI provider rejected the request. Check the server logs.", 502)
+        code = upstream.status_code
+        app.logger.warning("provider %s: %s", code, upstream.text[:500])
+        if turbo and code in (413, 429):
+            return fail("Groq's free limit is reached. Wait a minute, send something shorter, or pick elbo AI.", 429)
+        if code == 429:
+            return fail("Claude is rate limited right now. Try again later." if claude else "The free AI quota is used up for now. Try again later.", 429)
+        if code >= 500:
+            return fail(f"The AI provider is overloaded (code {code}). Try again in a minute.", 502)
+        return fail(f"The AI provider rejected the request (code {code}).", 502)
 
     def relay():
         with upstream:

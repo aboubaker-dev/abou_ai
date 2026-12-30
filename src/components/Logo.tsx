@@ -1,12 +1,42 @@
-/** abou.ai's mark, "the living liquid": two blobs turning behind a still letter. */
+import { useEffect, useId, useRef } from 'react';
+
+/** elbo ai's mark: the name itself, whose "o" is the little golden light that watches the pointer. */
 export function Logo({ mood = 'idle', size }: { mood?: 'idle' | 'thinking' | 'waiting'; size: number }) {
+  const paint = useId();
+  const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const look = (e: PointerEvent) => {
+      const el = svg.current;
+      const box = el?.getBoundingClientRect();
+      if (!el || !box?.width) return;
+      const x = e.clientX - (box.left + box.width * 0.84), y = e.clientY - (box.top + box.height / 2);
+      const far = Math.hypot(x, y) || 1, reach = Math.min(1, far / 160);
+      el.style.setProperty('--lx', `${(x / far) * reach * 12}px`);
+      el.style.setProperty('--ly', `${(y / far) * reach * 12}px`);
+    };
+    window.addEventListener('pointermove', look);
+    return () => window.removeEventListener('pointermove', look);
+  }, []);
   return (
-    <span className={`liquid ${mood}`} style={{ width: size, height: size }} aria-hidden>
-      <svg viewBox="0 0 130 130">
-        <circle className="liquid-ring" cx="65" cy="65" r="48" />
-        <path className="blob back" d="M65 10C96 10 122 36 116 68C109 100 90 118 60 114C28 109 12 92 14 62C17 32 34 10 65 10Z" />
-        <path className="blob front" d="M65 22C90 20 109 42 104 68C100 95 82 105 56 100C34 96 24 78 29 54C34 32 46 24 65 22Z" />
-        <text x="65" y="85" textAnchor="middle">a</text>
+    <span className={`eyelogo ${mood}`} style={{ height: size }} role="img" aria-label="elbo ai">
+      <svg ref={svg} viewBox="14 26 374 148">
+        <defs>
+          <radialGradient id={paint} cx=".34" cy=".26" r=".85">
+            <stop offset="0" stopColor="#fff3b8" /><stop offset=".3" stopColor="#ffc928" /><stop offset=".72" stopColor="#d97f06" /><stop offset="1" stopColor="#6b3500" />
+          </radialGradient>
+        </defs>
+        <path className="letter l1" d="M28 120H104A38 38 0 1 0 93 147" />
+        <path className="letter l2" d="M138 40V158" />
+        <path className="letter l3" d="M175 40V120" />
+        <circle className="letter bowl" cx="213" cy="120" r="38" />
+        <g className="orb">
+          <circle cx="328" cy="115" r="56" fill={`url(#${paint})`} />
+          <g className="follow">
+            <g className="gaze">
+              {[310, 346].map((x, i) => <rect key={x} className={`eye eye${i}`} x={x - 8} y="92" width="16" height="42" rx="8" />)}
+            </g>
+          </g>
+        </g>
       </svg>
     </span>
   );

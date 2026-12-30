@@ -2,7 +2,7 @@ import { buildSystemPrompt } from './prompt';
 import { httpError, readSSE } from './sse';
 import type { ChatTurn, Provider } from './types';
 
-const MAX_TOKENS = { concise: 4000, balanced: 8000, deep: 16000 };
+const MAX_TOKENS = { concise: 4000, balanced: 8000, deep: 16000, fable: 16000, turbo: 4000 };
 
 function toContent(turn: ChatTurn) {
   const blocks: unknown[] = [];
